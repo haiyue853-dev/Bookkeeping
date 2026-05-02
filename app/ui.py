@@ -11,7 +11,6 @@ from app.utils import (
     generate_month_options,
     generate_year_options,
     get_categories_for_type,
-    get_current_month_text,
     get_database_path,
     get_today_text,
     validate_date_text,
@@ -67,13 +66,19 @@ class BookkeepingApp:
         self.filter_end_year_var = tk.StringVar()
         self.filter_end_month_var = tk.StringVar()
         self.filter_end_day_var = tk.StringVar()
+        self.filter_month_var = tk.StringVar(value="全部")
         self.filter_type_var = tk.StringVar(value="全部")
 
+        self.summary_month_var = tk.StringVar()
+        self.summary_year_var = tk.StringVar()
         self.today_income_var = tk.StringVar(value="0.00")
         self.today_expense_var = tk.StringVar(value="0.00")
         self.month_income_var = tk.StringVar(value="0.00")
         self.month_expense_var = tk.StringVar(value="0.00")
         self.month_profit_var = tk.StringVar(value="0.00")
+        self.year_income_var = tk.StringVar(value="0.00")
+        self.year_expense_var = tk.StringVar(value="0.00")
+        self.year_profit_var = tk.StringVar(value="0.00")
 
     def _build_layout(self):
         container = ttk.Frame(self.root, padding=12)
@@ -179,6 +184,7 @@ class BookkeepingApp:
         ttk.Label(start_frame, text="月").grid(row=0, column=3, padx=(0, 6))
         ttk.Combobox(start_frame, textvariable=self.filter_start_day_var, values=[""] + day_values, state="readonly", width=4).grid(row=0, column=4)
         ttk.Label(start_frame, text="日").grid(row=0, column=5, padx=(4, 0))
+
         ttk.Label(frame, text="结束日期").grid(row=0, column=2, sticky="w", padx=(12, 6), pady=4)
         end_frame = ttk.Frame(frame)
         end_frame.grid(row=0, column=3, sticky="w", pady=4)
@@ -188,6 +194,7 @@ class BookkeepingApp:
         ttk.Label(end_frame, text="月").grid(row=0, column=3, padx=(0, 6))
         ttk.Combobox(end_frame, textvariable=self.filter_end_day_var, values=[""] + day_values, state="readonly", width=4).grid(row=0, column=4)
         ttk.Label(end_frame, text="日").grid(row=0, column=5, padx=(4, 0))
+
         ttk.Label(frame, text="收支类型").grid(row=0, column=4, sticky="w", padx=(12, 6), pady=4)
         ttk.Combobox(
             frame,
@@ -199,20 +206,44 @@ class BookkeepingApp:
         ttk.Button(frame, text="查询", command=self.refresh_records).grid(row=0, column=6, sticky="e", padx=(8, 4), pady=4)
         ttk.Button(frame, text="重置", command=self.reset_filters).grid(row=0, column=7, sticky="e", pady=4)
 
+        ttk.Label(frame, text="月份筛选").grid(row=1, column=0, sticky="w", padx=(0, 6), pady=4)
+        ttk.Combobox(
+            frame,
+            textvariable=self.filter_month_var,
+            values=["全部"] + ["{:02d}".format(month) for month in range(1, 13)],
+            state="readonly",
+            width=10,
+        ).grid(row=1, column=1, sticky="w", pady=4)
+
     def _build_summary_panel(self, parent):
         frame = ttk.LabelFrame(parent, text="自动统计", style="Section.TLabelframe", padding=10)
         frame.grid(row=1, column=0, sticky="ew", pady=(10, 10))
+
+        selector_frame = ttk.Frame(frame)
+        selector_frame.grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 8))
+        year_values = generate_year_options()
+        month_values = ["{:02d}".format(month) for month in range(1, 13)]
+        ttk.Label(selector_frame, text="统计月份").grid(row=0, column=0, padx=(0, 6))
+        ttk.Combobox(selector_frame, textvariable=self.summary_month_var, values=month_values, state="readonly", width=6).grid(row=0, column=1, padx=(0, 12))
+        ttk.Label(selector_frame, text="统计年份").grid(row=0, column=2, padx=(0, 6))
+        ttk.Combobox(selector_frame, textvariable=self.summary_year_var, values=year_values, state="readonly", width=8).grid(row=0, column=3)
+
         metrics = [
             ("今日收入", self.today_income_var),
             ("今日支出", self.today_expense_var),
-            ("本月总收入", self.month_income_var),
-            ("本月总支出", self.month_expense_var),
-            ("本月净利润", self.month_profit_var),
+            ("月总收入", self.month_income_var),
+            ("月总支出", self.month_expense_var),
+            ("月净利润", self.month_profit_var),
+            ("年总收入", self.year_income_var),
+            ("年总支出", self.year_expense_var),
+            ("年净利润", self.year_profit_var),
         ]
         for index, (label_text, variable) in enumerate(metrics):
+            row = index // 4 + 1
+            column = index % 4
             card = ttk.Frame(frame, padding=(8, 6))
-            card.grid(row=0, column=index, sticky="nsew", padx=4)
-            frame.columnconfigure(index, weight=1)
+            card.grid(row=row, column=column, sticky="nsew", padx=4, pady=4)
+            frame.columnconfigure(column, weight=1)
             ttk.Label(card, text=label_text).pack(anchor="w")
             ttk.Label(card, textvariable=variable, font=("Microsoft YaHei UI", 12, "bold")).pack(anchor="w", pady=(4, 0))
 
@@ -246,7 +277,7 @@ class BookkeepingApp:
             "remark": "备注",
         }
         widths = {
-            "id": 60,
+            "id": 90,
             "record_date": 100,
             "record_type": 80,
             "category": 100,
@@ -277,6 +308,10 @@ class BookkeepingApp:
         self.filter_end_year_var.set("")
         self.filter_end_month_var.set("")
         self.filter_end_day_var.set("")
+        self.filter_month_var.set("全部")
+        current_year, current_month, _ = get_today_text().split("-")
+        self.summary_year_var.set(current_year)
+        self.summary_month_var.set(current_month)
 
     def _set_today(self):
         self._set_record_date(get_today_text())
@@ -396,6 +431,15 @@ class BookkeepingApp:
             messagebox.showerror("输入错误", "结束日期格式不正确")
             return
 
+        if self.filter_month_var.get() != "全部":
+            selected_month = self.filter_month_var.get()
+            if start_date and start_date[5:7] != selected_month:
+                messagebox.showerror("输入错误", "开始日期与月份筛选不一致")
+                return
+            if end_date and end_date[5:7] != selected_month:
+                messagebox.showerror("输入错误", "结束日期与月份筛选不一致")
+                return
+
         for item in self.tree.get_children():
             self.tree.delete(item)
 
@@ -404,6 +448,8 @@ class BookkeepingApp:
             end_date=end_date or None,
             record_type=self.filter_type_var.get(),
         )
+        if self.filter_month_var.get() != "全部":
+            records = [record for record in records if record["record_date"][5:7] == self.filter_month_var.get()]
         for record in records:
             self.tree.insert(
                 "",
@@ -425,13 +471,17 @@ class BookkeepingApp:
     def refresh_summary(self):
         summary = self.database.get_summary(
             today=get_today_text(),
-            month=get_current_month_text(),
+            month="{}-{}".format(self.summary_year_var.get(), self.summary_month_var.get()),
+            year=self.summary_year_var.get(),
         )
         self.today_income_var.set(self._format_number(summary["today_income"]))
         self.today_expense_var.set(self._format_number(summary["today_expense"]))
         self.month_income_var.set(self._format_number(summary["month_income"]))
         self.month_expense_var.set(self._format_number(summary["month_expense"]))
         self.month_profit_var.set(self._format_number(summary["month_profit"]))
+        self.year_income_var.set(self._format_number(summary["year_income"]))
+        self.year_expense_var.set(self._format_number(summary["year_expense"]))
+        self.year_profit_var.set(self._format_number(summary["year_profit"]))
 
     def reset_filters(self):
         self.filter_start_year_var.set("")
@@ -440,6 +490,7 @@ class BookkeepingApp:
         self.filter_end_year_var.set("")
         self.filter_end_month_var.set("")
         self.filter_end_day_var.set("")
+        self.filter_month_var.set("全部")
         self.filter_type_var.set("全部")
         self.refresh_records()
 

@@ -102,7 +102,7 @@ class DatabaseManager:
             query += " AND record_type = ?"
             params.append(record_type)
 
-        query += " ORDER BY record_date DESC, id DESC"
+        query += " ORDER BY record_date ASC, id ASC"
 
         with closing(self._connect()) as connection:
             rows = connection.execute(query, params).fetchall()
@@ -124,7 +124,7 @@ class DatabaseManager:
             ).fetchone()
         return float(row["total"])
 
-    def get_summary(self, today: str, month: str) -> Dict[str, float]:
+    def get_summary(self, today: str, month: str, year: str) -> Dict[str, float]:
         today_income = self._sum_amount(
             "record_date = ? AND record_type = ?", (today, "收入")
         )
@@ -137,10 +137,19 @@ class DatabaseManager:
         month_expense = self._sum_amount(
             "record_date LIKE ? AND record_type = ?", (month + "%", "支出")
         )
+        year_income = self._sum_amount(
+            "record_date LIKE ? AND record_type = ?", (year + "%", "收入")
+        )
+        year_expense = self._sum_amount(
+            "record_date LIKE ? AND record_type = ?", (year + "%", "支出")
+        )
         return {
             "today_income": today_income,
             "today_expense": today_expense,
             "month_income": month_income,
             "month_expense": month_expense,
             "month_profit": month_income - month_expense,
+            "year_income": year_income,
+            "year_expense": year_expense,
+            "year_profit": year_income - year_expense,
         }

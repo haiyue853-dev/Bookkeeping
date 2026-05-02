@@ -41,12 +41,25 @@ class DatabaseManagerTests(unittest.TestCase):
                 "remark": "现结",
             }
         )
+        manager.add_record(
+            {
+                "record_date": "2026-05-02",
+                "record_type": "收入",
+                "category": "椅子销售",
+                "amount": 300.0,
+                "party": "李四家具城",
+                "quantity": 1,
+                "unit_price": 300.0,
+                "remark": "第二条",
+            }
+        )
 
         records = manager.get_records()
-        self.assertEqual(len(records), 1)
-        self.assertEqual(records[0]["record_type"], "收入")
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0]["record_date"], "2026-05-01")
+        self.assertEqual(records[1]["record_date"], "2026-05-02")
         self.assertEqual(records[0]["category"], "沙发销售")
-        self.assertEqual(records[0]["amount"], 1200.5)
+        self.assertEqual(records[1]["category"], "椅子销售")
 
     def test_update_record(self):
         manager = DatabaseManager(self.db_path)
@@ -194,14 +207,29 @@ class DatabaseManagerTests(unittest.TestCase):
                 "remark": "",
             }
         )
+        manager.add_record(
+            {
+                "record_date": "2026-11-20",
+                "record_type": "收入",
+                "category": "沙发销售",
+                "amount": 2000,
+                "party": "客户B",
+                "quantity": 2,
+                "unit_price": 1000,
+                "remark": "",
+            }
+        )
 
-        summary = manager.get_summary(today="2026-05-01", month="2026-05")
+        summary = manager.get_summary(today="2026-05-01", month="2026-05", year="2026")
 
         self.assertEqual(summary["today_income"], 1000)
         self.assertEqual(summary["today_expense"], 300)
         self.assertEqual(summary["month_income"], 1000)
         self.assertEqual(summary["month_expense"], 350)
         self.assertEqual(summary["month_profit"], 650)
+        self.assertEqual(summary["year_income"], 3000)
+        self.assertEqual(summary["year_expense"], 350)
+        self.assertEqual(summary["year_profit"], 2650)
 
 
 if __name__ == "__main__":
